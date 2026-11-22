@@ -56,3 +56,5 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=llm-sandbox-api
           cache-to: type=gha,mode=max,scope=llm-sandbox-api
+          secrets: |
+            packages_token=${{ secrets.PACKAGES_TOKEN }}

@@ -3,6 +3,7 @@ using LlmSandboxApi.Auth;
 using LlmSandboxApi.Endpoints;
 using LlmSandboxApi.Mcp;
 using LlmSandboxApi.Services;
+using Lupira.Hosting.LanEdge;
 using Microsoft.OpenApi;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -129,8 +130,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-// Keep the MCP surface LAN/WireGuard-only: 404 any /mcp request that arrived via the Cloudflare Tunnel.
-app.UseMcpLanOnly();
+// Keep the MCP surface LAN/WireGuard-only: 404 any /mcp request that came through an edge proxy.
+app.UseLanOnlySurfaces("/mcp");
 
 app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 app.MapScalarApiReference("/scalar", o => o
