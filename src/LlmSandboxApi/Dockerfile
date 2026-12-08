@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY nuget.config ./
 COPY src/LlmSandboxApi/LlmSandboxApi.csproj src/LlmSandboxApi/
@@ -7,7 +7,7 @@ RUN --mount=type=secret,id=packages_token,env=PACKAGES_TOKEN dotnet restore src/
 COPY src/LlmSandboxApi/ src/LlmSandboxApi/
 RUN dotnet publish src/LlmSandboxApi/LlmSandboxApi.csproj -c Release -o /out --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*

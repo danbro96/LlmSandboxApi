@@ -1,5 +1,5 @@
 {
-  "openapi": "3.1.1",
+  "openapi": "3.2.0",
   "info": {
     "title": "LlmSandboxApi",
     "description": "Self-hosted code-execution sandbox for LLM agents, exposed over MCP at /mcp (LAN-only). Runs untrusted Python/JavaScript in throwaway, network-isolated, resource-capped containers. Authenticate with your key in the X-API-Key header.",

@@ -1,6 +1,6 @@
 # LlmSandboxApi
 
-A stateless .NET 10 **MCP code-execution sandbox** for LLM agents. It runs short, untrusted
+A stateless .NET 11 **MCP code-execution sandbox** for LLM agents. It runs short, untrusted
 Python/JavaScript in throwaway, network-isolated, resource-capped Docker containers and returns their
 output over MCP. Because it executes untrusted code, it is built to run on a **dedicated low-trust host**
 behind a gVisor (`runsc`) boundary, reachable only from trusted agent hosts.
