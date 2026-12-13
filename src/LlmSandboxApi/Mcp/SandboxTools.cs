@@ -12,7 +12,7 @@ public sealed class SandboxTools
 
     public SandboxTools(CodeRunner runner) => _runner = runner;
 
-    [McpServerTool(Name = "run_code")]
+    [McpServerTool(Name = "run_code", UseStructuredContent = true)]
     [Description("Run a short program in a throwaway, network-isolated sandbox and return its output. " +
         "language = 'python' or 'javascript'. The program has no network access, a read-only filesystem " +
         "(except /tmp), and memory/CPU/time limits. Use print/console.log to produce output.")]
