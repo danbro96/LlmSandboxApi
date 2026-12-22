@@ -2,7 +2,7 @@
 # the DMZ). Full bring-up (mini-PC, Docker + gVisor/runsc, firewall) is in DevOps/Guides/sandbox-deploy.md.
 #
 # Two long-lived services:
-#   llm-sandbox-api    — the .NET MCP host. Exposes /mcp on the LAN (X-API-Key, LAN-only, no tunnel).
+#   llm-sandbox-api    — the .NET MCP host. Exposes /mcp on the LAN (service token, LAN-only, no tunnel).
 #                        Dispatches each run to the host engine via the socket-proxy.
 #   socket-proxy       — tecnativa/docker-socket-proxy, scoped to ONLY the container/image calls the
 #                        runner needs. The API never sees the raw /var/run/docker.sock.
@@ -15,8 +15,10 @@ services:
     image: danbro96/llm-sandbox-api:${IMAGE_TAG:-latest}
     container_name: llm-sandbox-api
     environment:
-      Auth__ApiKeys__0__Key: ${SANDBOX_API_KEY:?required}
-      Auth__ApiKeys__0__Name: ${SANDBOX_API_KEY_NAME:-prod}
+      # Blank = every call is 401.
+      Auth__Service__Authority: ${AUTH_AUTHORITY:-}
+      Auth__Service__Audience: ${AUTH_AUDIENCE:-}
+      Auth__Service__AllowedClients__0: ${SERVICE_CLIENT_0:-}
       RateLimit__RequestsPerMinute: ${RATE_LIMIT:-60}
       # Dispatch to the host engine through the scoped proxy — never the raw socket.
       Sandbox__DockerHost: tcp://socket-proxy:2375
@@ -27,7 +29,7 @@ services:
       Sandbox__MaxConcurrent: ${SANDBOX_MAX_CONCURRENT:-4}
       Sandbox__DefaultTimeoutSeconds: ${SANDBOX_DEFAULT_TIMEOUT:-10}
       Sandbox__MaxTimeoutSeconds: ${SANDBOX_MAX_TIMEOUT:-60}
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:?required}
       OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
       OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-deployment.environment=prod,host.name=sandbox-host}

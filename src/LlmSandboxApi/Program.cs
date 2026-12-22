@@ -1,149 +1,68 @@
-using System.Threading.RateLimiting;
-using LlmSandboxApi.Auth;
-using LlmSandboxApi.Endpoints;
-using LlmSandboxApi.Mcp;
 using LlmSandboxApi.Services;
+using Lupira.Auth.Service.AspNetCore;
+using Lupira.Hosting.Defaults;
+using Lupira.Hosting.Health;
 using Lupira.Hosting.LanEdge;
-using Microsoft.OpenApi;
-using OpenTelemetry.Logs;
-using OpenTelemetry.Metrics;
-using OpenTelemetry.Resources;
-using OpenTelemetry.Trace;
-using Scalar.AspNetCore;
+using Lupira.Hosting.Observability;
+using Lupira.Hosting.OpenApi;
+using Lupira.Hosting.Problems;
+using Lupira.Hosting.RateLimiting;
+using Lupira.Mcp;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<ApiKeyAuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.Configure<SandboxOptions>(builder.Configuration.GetSection("Sandbox"));
 
 // The code runner talks to a co-located Docker engine (the scoped socket-proxy in prod) and owns a
 // concurrency gate, so it is a singleton.
 builder.Services.AddSingleton<CodeRunner>();
 
-// MCP agent surface. Mounted at /mcp over Streamable HTTP, secured by the X-API-Key scheme (see
-// MapMcp below), and kept LAN/WireGuard-only — never published through the Cloudflare Tunnel.
-builder.Services
-    .AddMcpServer()
-    .WithHttpTransport()
-    .WithRequestFilters(f => f.AddCallToolFilter(StrictToolArguments.Filter))
-    .WithToolsFromAssembly();
+// MCP agent surface. Mounted at /mcp over Streamable HTTP behind the service policy, and kept
+// LAN/WireGuard-only (UseLanOnlySurfaces below).
+builder.Services.AddLupiraMcp().WithToolsFromAssembly();
 
-builder.Services.AddAppHealthChecks();
+builder.Services.AddLupiraHealth();
 
-builder.Services
-    .AddAuthentication(ApiKeyAuthOptions.SchemeName)
-    .AddScheme<ApiKeyAuthOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthOptions.SchemeName, opts =>
-    {
-        var section = builder.Configuration.GetSection("Auth");
-        section.Bind(opts);
-    });
-builder.Services.AddAuthorization();
+// No Auth:Service = no caller admitted outside Development.
+var serviceAuth = builder.Configuration.GetSection(ServiceAuthOptions.SectionName).Get<ServiceAuthOptions>() ?? new();
+builder.Services.AddAuthentication().AddLupiraServiceAuth(serviceAuth);
+builder.Services.AddAuthorization(o => o.AddLupiraServicePolicy(serviceAuth));
 
-builder.Services.AddRateLimiter(o =>
-{
-    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    var permitsPerMinute = builder.Configuration.GetValue("RateLimit:RequestsPerMinute", 60);
-    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
-    {
-        var key = ctx.User.Identity?.Name ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "anon";
-        return RateLimitPartition.GetTokenBucketLimiter(key, _ => new TokenBucketRateLimiterOptions
-        {
-            TokenLimit = permitsPerMinute,
-            TokensPerPeriod = permitsPerMinute,
-            ReplenishmentPeriod = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true,
-        });
-    });
-});
+builder.Services.AddLupiraRateLimiter(builder.Configuration, defaultRequestsPerMinute: 60);
 
-var allowedOrigins = builder.Configuration.GetSection("Auth:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
-if (allowedOrigins.Length > 0)
-{
-    builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
-        p.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
-}
+builder.AddLupiraDefaults(o => o.ForwardedHeaders = ForwardedHeaders.None);
 
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 4 * 1024 * 1024);
 
-builder.Services.AddOpenApi("v1", options =>
-{
-    options.AddDocumentTransformer((document, context, _) =>
-    {
-        document.Info = new()
-        {
-            Title = "LlmSandboxApi",
-            Version = "v1",
-            Description =
-                "Self-hosted code-execution sandbox for LLM agents, exposed over MCP at /mcp (LAN-only). " +
-                "Runs untrusted Python/JavaScript in throwaway, network-isolated, resource-capped containers. " +
-                "Authenticate with your key in the X-API-Key header.",
-        };
-        document.Components ??= new();
-        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-        document.Components.SecuritySchemes["ApiKey"] = new OpenApiSecurityScheme
-        {
-            Type = SecuritySchemeType.ApiKey,
-            In = ParameterLocation.Header,
-            Name = ApiKeyAuthOptions.HeaderName,
-            Description = "API key. Send in the X-API-Key header.",
-        };
-        return Task.CompletedTask;
-    });
-});
+builder.Services.AddLupiraProblems();
 
-var otlpEndpoint = builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"];
-if (!string.IsNullOrWhiteSpace(otlpEndpoint))
+builder.Services.AddOpenApi("v1", options => options.AddLupiraConventions(o =>
 {
-    builder.Services.AddOpenTelemetry()
-        .ConfigureResource(r => r.AddService(
-            serviceName: "llm-sandbox-api",
-            serviceVersion: typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.0.0"))
-        .WithTracing(t => t
-            .AddSource("LlmSandboxApi.*")
-            .AddAspNetCoreInstrumentation(o =>
-            {
-                o.RecordException = true;
-                // Health probes are polled constantly by docker + devops-monitor; their spans add nothing.
-                o.Filter = ctx => ctx.Request.Path != "/livez" && ctx.Request.Path != "/readyz";
-            })
-            .AddHttpClientInstrumentation()
-            .AddOtlpExporter())
-        .WithMetrics(m => m
-            .AddAspNetCoreInstrumentation()
-            .AddHttpClientInstrumentation()
-            .AddRuntimeInstrumentation()
-            .AddOtlpExporter());
+    o.Title = "LlmSandboxApi";
+    o.Description =
+        "Self-hosted code-execution sandbox for LLM agents, exposed over MCP at /mcp (LAN-only). " +
+        "Runs untrusted Python/JavaScript in throwaway, network-isolated, resource-capped containers.";
+    o.Security = ApiSecurity.Bearer(
+        "Authentik client-credentials token for an allowlisted Lupira service. Send as `Authorization: Bearer <token>`.");
+}));
 
-    builder.Logging.AddOpenTelemetry(o =>
-    {
-        o.IncludeFormattedMessage = true;
-        o.IncludeScopes = true;
-        o.AddOtlpExporter();
-    });
-}
+builder.AddLupiraTelemetry("llm-sandbox-api");
 
 var app = builder.Build();
 
-if (allowedOrigins.Length > 0) app.UseCors();
+app.UseLanOnlySurfaces("/mcp");
+app.UseLupiraDefaults();
+app.UseExceptionHandler();
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-// Keep the MCP surface LAN/WireGuard-only: 404 any /mcp request that came through an edge proxy.
-app.UseLanOnlySurfaces("/mcp");
+app.MapLupiraOpenApi(o => o.Title = "LlmSandboxApi");
+app.MapLupiraHealth();
 
-app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
-app.MapScalarApiReference("/scalar", o => o
-        .WithTitle("LlmSandboxApi")
-        .WithTheme(ScalarTheme.BluePlanet))
-    .AllowAnonymous();
-
-app.MapAppHealthChecks(app.Environment);
-
-// Agent MCP surface (Streamable HTTP). Mapped AFTER UseAuthentication/UseAuthorization so the same
-// X-API-Key scheme validates it; RequireAuthorization rejects anonymous calls with 401. LAN-only.
-app.MapMcp("/mcp").RequireAuthorization();
+app.MapLupiraMcp(policy: ServiceAuthHandler.SchemeName);
 
 app.Run();
 

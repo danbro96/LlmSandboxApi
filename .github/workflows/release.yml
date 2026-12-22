@@ -17,6 +17,7 @@ concurrency:
 jobs:
   tests:
     uses: ./.github/workflows/tests.yml
+    secrets: inherit
     with:
       run_integration: true
 

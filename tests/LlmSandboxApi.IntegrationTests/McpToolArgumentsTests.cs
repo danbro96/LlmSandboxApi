@@ -1,5 +1,4 @@
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Lupira.Auth.Service.AspNetCore;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -7,31 +6,17 @@ using Xunit;
 namespace LlmSandboxApi.IntegrationTests;
 
 /// <summary>Every tool refuses an argument its schema doesn't declare, before it runs (so this has no side effects).
-/// The rules themselves are tested in LupiraGeoApi, which holds the reference copy of StrictToolArguments.</summary>
-public sealed class McpToolArgumentsTests(LlmSandboxApiTestFactory factory) : IClassFixture<LlmSandboxApiTestFactory>, IDisposable
+/// The rules themselves are tested in Lupira.Mcp.</summary>
+public sealed class McpToolArgumentsTests(LlmSandboxApiTestFactory factory) : IClassFixture<LlmSandboxApiTestFactory>
 {
-    private const string ApiKey = "test-key";
-
-    private readonly WebApplicationFactory<Program> _keyed = factory.WithWebHostBuilder(b => b
-        .UseSetting("Auth:ApiKeys:0:Key", ApiKey)
-        .UseSetting("Auth:ApiKeys:0:Name", "test"));
-
-    public void Dispose() => _keyed.Dispose();
-
     private async Task<McpClient> ConnectAsync()
     {
-        var http = KeyedClient();
+        var http = factory.CreateClient();
+        http.DefaultRequestHeaders.Add(ServiceAuthHandler.DevHeaderName, "test");
         var transport = new HttpClientTransport(
             new HttpClientTransportOptions { Endpoint = new Uri(http.BaseAddress!, "/mcp"), TransportMode = HttpTransportMode.StreamableHttp },
             http, ownsHttpClient: true);
         return await McpClient.CreateAsync(transport);
-    }
-
-    private HttpClient KeyedClient()
-    {
-        var http = _keyed.CreateClient();
-        http.DefaultRequestHeaders.Add("X-API-Key", ApiKey);
-        return http;
     }
 
     [Fact]

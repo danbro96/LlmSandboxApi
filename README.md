@@ -24,16 +24,17 @@ surface is **LAN/WireGuard-only** — not meant to be tunnelled publicly. Health
 
 ## Auth & exposure
 
-`X-API-Key` header (or `?api_key=` for the MCP transport), constant-time matched against `Auth:ApiKeys[]`.
+`Authorization: Bearer <token>`: an OIDC client-credentials token with audience `Auth:Service:Audience` from a client in
+`Auth:Service:AllowedClients`. Without `Auth:Service`, every call outside Development is `401` (Development also takes
+`X-Dev-Service: <name>`).
 Run it on an isolated host with the API port firewalled to your agent host(s) only.
 
 ## Config
 
 | Section | Key | Default | Notes |
 |---|---|---|---|
-| `Auth` | `ApiKeys[]` (`Key`, `Name`) | — | accepted `X-API-Key`s (≥1 required) |
-| `Auth` | `AllowedOrigins[]` | empty | CORS off unless set |
-| `RateLimit` | `RequestsPerMinute` | `60` | per-key token bucket; 429 over limit |
+| `Auth:Service` | `Authority` / `Audience` / `AllowedClients[]` | empty | OIDC metadata URL, token audience, admitted client ids; empty = closed |
+| `RateLimit` | `RequestsPerMinute` / `Clients:<id>` | `60` / — | per-caller token bucket, per-caller override; 429 over limit |
 | `Sandbox` | `DockerHost` | local engine | prod: `tcp://socket-proxy:2375` |
 | `Sandbox` | `Runtime` | empty | **set `runsc`** for untrusted code |
 | `Sandbox` | `Images` (`python`,`javascript`) | `python:3.12-slim`, `node:22-slim` | language images (pre-pull; runs have no network) |
@@ -41,9 +42,9 @@ Run it on an isolated host with the API port firewalled to your agent host(s) on
 | `Sandbox` | `DefaultTimeoutSeconds` / `MaxTimeoutSeconds` | 10 / 60 | wall-clock kill |
 | `Sandbox` | `MaxConcurrent` | 4 | concurrent runs (semaphore) |
 | `Sandbox` | `User` | `1000:1000` | non-root run UID |
-| OTEL | `OTEL_EXPORTER_OTLP_ENDPOINT`, … | unset → off | OTLP export when set |
+| OTEL | `OTEL_EXPORTER_OTLP_ENDPOINT`, … | — | OTLP export; required outside Development |
 
-Env-var form uses `__` for nesting (e.g. `Sandbox__Runtime`, `Sandbox__MemoryBytes`, `Auth__ApiKeys__0__Key`).
+Env-var form uses `__` for nesting (e.g. `Sandbox__Runtime`, `Sandbox__MemoryBytes`, `Auth__Service__AllowedClients__0`).
 See [deploy/.env.example](deploy/.env.example).
 
 ## Build & test

@@ -24,20 +24,23 @@
 
   <ItemGroup>
     <PackageReference Include="Docker.DotNet" Version="3.125.15" />
+    <PackageReference Include="Lupira.Auth.Service.AspNetCore" Version="0.3.0" />
+    <PackageReference Include="Lupira.Hosting.Defaults" Version="0.2.0" />
+    <PackageReference Include="Lupira.Hosting.Health" Version="0.2.0" />
     <PackageReference Include="Lupira.Hosting.LanEdge" Version="2.0.0" />
+    <PackageReference Include="Lupira.Hosting.Observability" Version="0.2.0" />
+    <PackageReference Include="Lupira.Hosting.OpenApi" Version="0.3.0" />
+    <PackageReference Include="Lupira.Hosting.Problems" Version="0.4.0" />
+    <PackageReference Include="Lupira.Hosting.RateLimiting" Version="0.1.0" />
+    <PackageReference Include="Lupira.Mcp" Version="0.3.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     <PackageReference Include="Microsoft.OpenApi" Version="3.11.1" />
+    <!-- CVE-2026-128145 floor: Microsoft.IdentityModel.Tokens still pins the vulnerable 10.0.2. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" Version="11.0.0">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Scalar.AspNetCore" Version="3.4.3" />
-    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
-    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
-    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
   </ItemGroup>
 
 </Project>

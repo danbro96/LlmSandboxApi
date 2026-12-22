@@ -2,17 +2,62 @@
   "openapi": "3.2.0",
   "info": {
     "title": "LlmSandboxApi",
-    "description": "Self-hosted code-execution sandbox for LLM agents, exposed over MCP at /mcp (LAN-only). Runs untrusted Python/JavaScript in throwaway, network-isolated, resource-capped containers. Authenticate with your key in the X-API-Key header.",
+    "description": "Self-hosted code-execution sandbox for LLM agents, exposed over MCP at /mcp (LAN-only). Runs untrusted Python/JavaScript in throwaway, network-isolated, resource-capped containers.",
     "version": "v1"
   },
   "paths": { },
   "components": {
+    "schemas": {
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "traceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "RFC 9457 problem details."
+      }
+    },
     "securitySchemes": {
-      "ApiKey": {
-        "type": "apiKey",
-        "description": "API key. Send in the X-API-Key header.",
-        "name": "X-API-Key",
-        "in": "header"
+      "Bearer": {
+        "type": "http",
+        "description": "Authentik client-credentials token for an allowlisted Lupira service. Send as `Authorization: Bearer <token>`.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   }
